@@ -1,0 +1,208 @@
+rules:
+  - id: rdd_api
+    enabled: true
+    severity: BLOCKER
+    description: "Spark RDD APIs are not supported on serverless — only Spark Connect APIs"
+    patterns:
+      python:
+        - regex: '\.rdd\b'
+        - regex: 'SparkContext\s*\('
+        - regex: '\bsc\s*=\s*SparkContext'
+        - regex: 'mapPartitions\s*\('
+        - regex: '\.parallelize\s*\('
+    fix:
+      before: "df.rdd.map(lambda x: x[0])"
+      after: "df.select('col').collect()  # or df.withColumn(...)"
+      docs: "https://docs.databricks.com/aws/en/compute/serverless/limitations"
+
+  - id: cache_api
+    enabled: true
+    severity: BLOCKER
+    description: "df.cache() and df.persist() are not supported on serverless compute"
+    patterns:
+      python:
+        - regex: '\.(cache|persist)\s*\('
+      sql:
+        - regex: '(?i)CACHE\s+TABLE'
+        - regex: '(?i)UNCACHE\s+TABLE'
+    fix:
+      before: "df.cache()"
+      after: "# Remove — serverless manages caching automatically"
+      docs: "https://docs.databricks.com/aws/en/compute/serverless/limitations"
+
+  - id: dbfs_access
+    enabled: true
+    severity: BLOCKER
+    description: "DBFS access is limited on serverless — use Unity Catalog Volumes instead"
+    patterns:
+      python:
+        - regex: "dbfs:/"
+        - regex: "/dbfs/"
+        - regex: 'dbutils\.fs\.mount\s*\('
+        - regex: 'dbutils\.fs\.mounts\s*\('
+      sql:
+        - regex: '(?i)dbfs:/'
+    fix:
+      before: "spark.read.csv('dbfs:/mnt/data/file.csv')"
+      after: "spark.read.csv('/Volumes/catalog/schema/volume/file.csv')"
+      docs: "https://docs.databricks.com/aws/en/compute/serverless/limitations"
+
+  - id: streaming_trigger
+    enabled: true
+    severity: BLOCKER
+    description: "Only Trigger.AvailableNow() is supported on serverless — Trigger.Once and Trigger.ProcessingTime are not"
+    patterns:
+      python:
+        - regex: 'Trigger\.Once\s*\('
+        - regex: 'Trigger\.ProcessingTime\s*\('
+        - regex: 'processingTime\s*='
+    fix:
+      before: ".trigger(Trigger.Once())"
+      after: ".trigger(availableNow=True)"
+      docs: "https://docs.databricks.com/aws/en/compute/serverless/limitations"
+
+  - id: global_temp_view
+    enabled: true
+    severity: BLOCKER
+    description: "Global temporary views are not supported on serverless"
+    patterns:
+      python:
+        - regex: 'createGlobalTempView\s*\('
+        - regex: 'global_temp\.'
+      sql:
+        - regex: '(?i)global_temp\.'
+    fix:
+      before: "df.createGlobalTempView('my_view')"
+      after: "df.createOrReplaceTempView('my_view')  # or write to a Delta table"
+      docs: "https://docs.databricks.com/aws/en/compute/serverless/limitations"
+
+  - id: hive_syntax
+    enabled: true
+    severity: BLOCKER
+    description: "Hive SerDe tables, LOAD DATA, and Hive variable syntax are not supported on serverless"
+    patterns:
+      sql:
+        - regex: '(?i)LOAD\s+DATA'
+        - regex: '(?i)ROW\s+FORMAT\s+SERDE'
+        - regex: '(?i)STORED\s+AS\s+(ORC|AVRO|RCFILE|SEQUENCEFILE)'
+        - regex: '\$\{hivevar:'
+      python:
+        - regex: '\$\{hivevar:'
+    fix:
+      before: "LOAD DATA INPATH '/path' INTO TABLE my_table"
+      after: "COPY INTO my_table FROM '/Volumes/...' FILEFORMAT = CSV"
+      docs: "https://docs.databricks.com/aws/en/compute/serverless/limitations"
+
+  - id: r_language
+    enabled: true
+    severity: BLOCKER
+    description: "R is not supported on serverless compute"
+    patterns:
+      notebook_magic:
+        - "%r"
+    fix:
+      before: "%r\nlibrary(SparkR)\n..."
+      after: "Rewrite in Python using pyspark"
+      docs: "https://docs.databricks.com/aws/en/compute/serverless/limitations"
+
+  - id: scala_notebook
+    enabled: true
+    severity: BLOCKER
+    description: "Scala notebooks are not supported on serverless compute"
+    patterns:
+      notebook_magic:
+        - "%scala"
+    fix:
+      before: "%scala\nval df = spark.read.parquet(...)"
+      after: "Rewrite in Python: df = spark.read.parquet(...)"
+      docs: "https://docs.databricks.com/aws/en/compute/serverless/limitations"
+
+  - id: spark_config
+    enabled: true
+    severity: BLOCKER
+    description: "Only specific Spark properties are allowed on serverless — most spark.conf.set() calls will fail"
+    allowed_spark_configs:
+      - spark.databricks.execution.timeout
+      - spark.sql.legacy.timeParserPolicy
+      - spark.sql.session.timeZone
+      - spark.sql.shuffle.partitions
+      - spark.sql.ansi.enabled
+      - spark.sql.files.maxPartitionBytes
+    patterns:
+      python:
+        - regex: 'spark\.conf\.set\s*\('
+      sql:
+        - regex: '(?i)SET\s+(spark\.[a-zA-Z0-9_.]+)'
+    fix:
+      before: "spark.conf.set('spark.executor.memory', '4g')"
+      after: "Remove — only these properties are allowed: spark.sql.shuffle.partitions, spark.sql.session.timeZone, spark.sql.ansi.enabled, spark.sql.files.maxPartitionBytes, spark.sql.legacy.timeParserPolicy, spark.databricks.execution.timeout"
+      docs: "https://docs.databricks.com/aws/en/spark/conf#serverless"
+
+  - id: env_variables
+    enabled: true
+    severity: WARNING
+    description: "Environment variables are not supported on serverless — use Databricks widgets instead"
+    patterns:
+      python:
+        - regex: 'os\.environ\.get\s*\('
+        - regex: 'os\.getenv\s*\('
+        - regex: 'os\.environ\s*\['
+    fix:
+      before: "os.environ.get('MY_VAR', 'default')"
+      after: "dbutils.widgets.get('MY_VAR')"
+      docs: "https://docs.databricks.com/aws/en/compute/serverless/limitations"
+
+  - id: jar_library
+    enabled: true
+    severity: WARNING
+    description: "JAR libraries are not supported on serverless — use PyPI packages"
+    patterns:
+      python:
+        - regex: '\.addJar\s*\('
+        - regex: '\.jar\b'
+    fix:
+      before: "sc.addJar('my-lib.jar')"
+      after: "Use a PyPI-equivalent package installed via %pip install"
+      docs: "https://docs.databricks.com/aws/en/compute/serverless/limitations"
+
+  - id: maven_coords
+    enabled: true
+    severity: WARNING
+    description: "Maven coordinates for libraries are not supported on serverless"
+    patterns:
+      python:
+        - regex: '(?i)maven_coordinates'
+        - regex: '(?i)[a-zA-Z0-9._-]+:[a-zA-Z0-9._-]+:[0-9.]+'
+    fix:
+      before: "maven_coordinates: 'com.example:mylib:1.0'"
+      after: "Find a PyPI equivalent and install via %pip install"
+      docs: "https://docs.databricks.com/aws/en/compute/serverless/limitations"
+
+  - id: spark_logs
+    enabled: true
+    severity: INFO
+    description: "Spark logs are not available on serverless — only client-side application logs are accessible"
+    patterns:
+      python:
+        - regex: '(?i)log4j'
+        - regex: 'setLogLevel\s*\('
+        - regex: 'log4jLogger'
+    fix:
+      before: "log4j.Logger.getLogger(...)"
+      after: "Use Python's logging module: import logging; logger = logging.getLogger(__name__)"
+      docs: "https://docs.databricks.com/aws/en/compute/serverless/limitations"
+
+  - id: spark_ui_ref
+    enabled: true
+    severity: INFO
+    description: "Spark UI is not available on serverless — use query profiles instead"
+    patterns:
+      python:
+        - regex: '(?i)spark\s+ui'
+        - regex: '(?i)sparkui'
+      sql:
+        - regex: '(?i)spark\s+ui'
+    fix:
+      before: "# Check Spark UI for query plan"
+      after: "# Use query profiles in Databricks SQL editor or notebook query profile tab"
+      docs: "https://docs.databricks.com/aws/en/compute/serverless/limitations"
