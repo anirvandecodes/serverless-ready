@@ -1,4 +1,4 @@
-"""CLI entry point for serverless-profiler."""
+"""CLI entry point for serverless-ready."""
 
 import os
 import sys
@@ -13,12 +13,12 @@ from .reporter.html import generate_html
 
 
 @click.group()
-@click.version_option(package_name="serverless-profiler")
+@click.version_option(package_name="serverless-ready")
 def main():
-    """serverless-profiler — Scan your Databricks codebase for serverless compute compatibility."""
+    """serverless-ready — Scan your Databricks codebase for serverless compute compatibility."""
 
 
-@main.command()
+@main.command("scan-code")
 @click.argument("path", default=".", type=click.Path(exists=True))
 @click.option("--config", "-c", default=None, type=click.Path(exists=True), help="Path to custom rules YAML config.")
 @click.option("--output", "-o", default=None, type=click.Path(), help="Path to write HTML report (e.g. report.html).")
@@ -30,10 +30,10 @@ def scan_cmd(path, config, output, min_score, disable):
     PATH is the directory or file to scan (defaults to current directory).
 
     Examples:\n
-      serverless-profiler scan ./my-project\n
-      serverless-profiler scan . --output report.html\n
-      serverless-profiler scan . --config custom-rules.yaml --min-score 80\n
-      serverless-profiler scan . --disable cache_api --disable jar_library
+      serverless-ready scan-code ./my-project\n
+      serverless-ready scan-code . --output report.html\n
+      serverless-ready scan-code . --config custom-rules.yaml --min-score 80\n
+      serverless-ready scan-code . --disable cache_api --disable jar_library
     """
     rules = load_rules(config_path=config, disabled_ids=list(disable))
 
@@ -57,7 +57,7 @@ def scan_cmd(path, config, output, min_score, disable):
 
 
 @main.command("init-config")
-@click.option("--output", "-o", default="serverless-profiler.yaml", type=click.Path(), help="Output path for the config file.")
+@click.option("--output", "-o", default="serverless-ready.yaml", type=click.Path(), help="Output path for the config file.")
 def init_config(output):
     """Generate a starter rules config file you can customize.
 
@@ -65,14 +65,14 @@ def init_config(output):
     add custom patterns, or extend the allowed Spark config list.
 
     Examples:\n
-      serverless-profiler init-config\n
-      serverless-profiler init-config --output my-rules.yaml
+      serverless-ready init-config\n
+      serverless-ready init-config --output my-rules.yaml
     """
     if os.path.exists(output):
         click.confirm(f"{output} already exists. Overwrite?", abort=True)
     shutil.copy(_DEFAULT_RULES_PATH, output)
     click.echo(f"Config written to: {output}")
-    click.echo("Edit it, then run: serverless-profiler scan . --config " + output)
+    click.echo("Edit it, then run: serverless-ready scan-code . --config " + output)
 
 
 @main.group()
@@ -86,8 +86,8 @@ def rules_list(config):
     """List all available rules with their severity and status.
 
     Examples:\n
-      serverless-profiler rules list\n
-      serverless-profiler rules list --config my-rules.yaml
+      serverless-ready rules list\n
+      serverless-ready rules list --config my-rules.yaml
     """
     all_rules = load_rules(config_path=config)
 
@@ -99,7 +99,3 @@ def rules_list(config):
         sev = click.style(rule.severity, fg=sev_color)
         click.echo(f"{rule.id:<25} {sev:<18} {status:<18} {rule.description[:60]}")
     click.echo()
-
-
-# Alias: allow `serverless-profiler scan` to also work as the default
-main.add_command(scan_cmd, name="scan")

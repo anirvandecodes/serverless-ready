@@ -6,7 +6,7 @@ rules:
     patterns:
       python:
         - regex: '\.rdd\b'
-        - regex: 'SparkContext\s*\('
+        - regex: '\bSparkContext\s*\('
         - regex: '\bsc\s*=\s*SparkContext'
         - regex: 'mapPartitions\s*\('
         - regex: '\.parallelize\s*\('
@@ -159,7 +159,7 @@ rules:
     patterns:
       python:
         - regex: '\.addJar\s*\('
-        - regex: '\.jar\b'
+        - regex: '(?<![a-zA-Z0-9])\.jar\b'
     fix:
       before: "sc.addJar('my-lib.jar')"
       after: "Use a PyPI-equivalent package installed via %pip install"
@@ -172,7 +172,7 @@ rules:
     patterns:
       python:
         - regex: '(?i)maven_coordinates'
-        - regex: '(?i)[a-zA-Z0-9._-]+:[a-zA-Z0-9._-]+:[0-9.]+'
+        - regex: '\b[a-zA-Z0-9._-]+:[a-zA-Z0-9._-]+:[0-9][0-9.]*\b'
     fix:
       before: "maven_coordinates: 'com.example:mylib:1.0'"
       after: "Find a PyPI equivalent and install via %pip install"

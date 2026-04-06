@@ -6,10 +6,10 @@ import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from serverless_profiler.rule_loader import load_rules
-from serverless_profiler.rules.python_rules import check_python
-from serverless_profiler.rules.sql_rules import check_sql
-from serverless_profiler.scanner import scan
+from serverless_ready.rule_loader import load_rules
+from serverless_ready.rules.python_rules import check_python
+from serverless_ready.rules.sql_rules import check_sql
+from serverless_ready.scanner import scan
 
 FIXTURES = os.path.join(os.path.dirname(__file__), "fixtures")
 

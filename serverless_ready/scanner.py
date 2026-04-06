@@ -31,8 +31,15 @@ class ScanResult:
 
     @property
     def score(self) -> int:
-        raw = 100 - (len(self.blockers) * 10) - (len(self.warnings) * 3) - (len(self.infos) * 1)
-        return max(0, min(100, raw))
+        blockers = self.blockers
+        warnings = self.warnings
+        infos = self.infos
+        if len(blockers) == 0:
+            # No blockers: 50–100 range (yellow to green)
+            return max(50, 100 - len(warnings) * 5 - len(infos) * 1)
+        else:
+            # Has blockers: 0–49 range (always red — not ready)
+            return max(0, 49 - len(blockers) * 5 - len(warnings) * 2)
 
     def issues_by_file(self) -> dict:
         grouped: dict = {}

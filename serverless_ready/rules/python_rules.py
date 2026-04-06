@@ -34,6 +34,8 @@ def check_python(
                 continue
             compiled = re.compile(regex)
             for lineno, line in enumerate(lines, start=1):
+                if line.lstrip().startswith("#"):
+                    continue
                 if compiled.search(line):
                     issues.append(
                         Issue(
